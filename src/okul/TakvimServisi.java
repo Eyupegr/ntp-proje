@@ -3,88 +3,139 @@ package okul;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import static okul.OkulHatasi.gerekli;
-
-final class TakvimServisi {
-    private final Okul okul;
-    private final Oturum oturum;
-    private final DersPlani plan;
+class   TakvimServisi {
+    private Okul okul;
+    private Oturum oturum;
+    private DersPlani plan;
 
     TakvimServisi(Okul okul, Oturum oturum) {
         this.okul = okul;
         this.oturum = oturum;
-        this.plan = new DersPlani(okul);
+        plan = new DersPlani(okul);
     }
 
     private void isGunu(LocalDate tarih) {
-        gerekli(!tarih.isBefore(LocalDate.now()) && tarih.getDayOfWeek().getValue() <= 5,
-                "Bugün veya ileride bir hafta içi günü seçin.");
+        if (tarih.isBefore(LocalDate.now()) || tarih.getDayOfWeek().getValue() > 5) {
+            throw new OkulHatasi("Bugün veya ileride bir hafta içi günü seçin.");
+        }
     }
 
     void izinIste(String kod, LocalDate tarih, String mazeret) {
         oturum.ogretmen(kod);
         isGunu(tarih);
-        gerekli(okul.izinler.stream().noneMatch(i -> i.ogretmen().equals(kod) && i.tarih().equals(tarih)
-                && i.durum() != Izin.Durum.REDDEDILDI), "O gün için izin kaydı var.");
+        for (Izin izin : okul.izinler) {
+            if (izin.ogretmen().equals(kod) && izin.tarih().equals(tarih)
+                    && izin.durum() != Izin.Durum.REDDEDILDI) {
+                throw new OkulHatasi("O gün için izin kaydı var.");
+            }
+        }
         okul.izinler.add(new Izin(kod, tarih, mazeret));
     }
 
     void kararVer(Izin izin, boolean onay) {
         oturum.yetki(oturum.yonetim());
-        gerekli(okul.izinler.contains(izin), "İzin bulunamadı.");
-        if (onay) {
-            gerekli(okul.izinler.stream().noneMatch(i -> i != izin && i.ogretmen().equals(izin.ogretmen())
-                    && i.tarih().equals(izin.tarih()) && i.durum() == Izin.Durum.ONAYLANDI),
-                    "O gün için zaten onaylanmış izin var.");
-            gerekli(okul.randevular.stream().noneMatch(r -> r.ogretmen().equals(izin.ogretmen())
-                    && r.tarih().equals(izin.tarih()) && !r.bos()), "Önce o günün dolu randevularını iptal edin.");
+        if (!okul.izinler.contains(izin)) {
+            throw new OkulHatasi("İzin bulunamadı.");
         }
-        izin.kararVer(onay ? Izin.Durum.ONAYLANDI : Izin.Durum.REDDEDILDI);
+        if (!onay) {
+            izin.kararVer(Izin.Durum.REDDEDILDI);
+            return;
+        }
+        if (izin.durum() == Izin.Durum.ONAYLANDI) {
+            return;
+        }
+        if (plan.izinli(izin.ogretmen(), izin.tarih())) {
+            throw new OkulHatasi("O gün için zaten onaylanmış izin var.");
+        }
+        for (Randevu r : okul.randevular) {
+            if (r.ogretmen().equals(izin.ogretmen()) && r.tarih().equals(izin.tarih()) && !r.bos()) {
+                throw new OkulHatasi("Önce o günün dolu randevularını iptal edin.");
+            }
+        }
+        izin.kararVer(Izin.Durum.ONAYLANDI);
     }
 
     Randevu saatAc(String kod, LocalDate tarih, int saat) {
         Ogretmen ogretmen = oturum.ogretmen(kod);
         isGunu(tarih);
-        gerekli(ogretmen.vardiya().gorusmeyeUygun(saat), "Saat vardiya dışında.");
-        gerekli(tarih.atTime(saat, 0).isAfter(LocalDateTime.now()), "Bu saat geçmiş.");
-        gerekli(!plan.izinli(kod, tarih), "Öğretmen o gün izinli.");
-        gerekli(okul.dersler.stream().noneMatch(d -> d.ogretmen().equals(kod)
-                && d.gun() == tarih.getDayOfWeek() && d.saat() == saat), "Öğretmenin dersi var.");
-        gerekli(okul.randevular.stream().noneMatch(r -> r.ogretmen().equals(kod)
-                && r.tarih().equals(tarih) && r.saat() == saat), "Bu saat zaten açık.");
-        Randevu kayit = new Randevu(kod, tarih, saat);
-        okul.randevular.add(kayit);
-        return kayit;
+        if (!ogretmen.vardiya().gorusmeyeUygun(saat)) {
+            throw new OkulHatasi("Saat vardiya dışında.");
+        }
+        if (!tarih.atTime(saat, 0).isAfter(LocalDateTime.now())) {
+            throw new OkulHatasi("Bu saat geçmiş.");
+        }
+        if (plan.izinli(kod, tarih)) {
+            throw new OkulHatasi("Öğretmen o gün izinli.");
+        }
+        for (Ders ders : okul.dersler) {
+            if (ders.ogretmen().equals(kod) && ders.gun() == tarih.getDayOfWeek() && ders.saat() == saat) {
+                throw new OkulHatasi("Öğretmenin dersi var.");
+            }
+        }
+        for (Randevu r : okul.randevular) {
+            if (r.ogretmen().equals(kod) && r.tarih().equals(tarih) && r.saat() == saat) {
+                throw new OkulHatasi("Bu saat zaten açık.");
+            }
+        }
+        Randevu yeni = new Randevu(kod, tarih, saat);
+        okul.randevular.add(yeni);
+        return yeni;
     }
 
     boolean uygun(Randevu r, Ogrenci ogrenci) {
-        if (!r.bos() || plan.izinli(r.ogretmen(), r.tarih())
-                || !r.tarih().atTime(r.saat(), 0).isAfter(LocalDateTime.now())) return false;
-        boolean kendiOgretmeni = okul.dersler.stream().anyMatch(d -> d.sube() == ogrenci.sube()
-                && d.ogretmen().equals(r.ogretmen()));
-        boolean dersiVar = okul.dersler.stream().anyMatch(d -> d.sube() == ogrenci.sube()
-                && d.gun() == r.tarih().getDayOfWeek() && d.saat() == r.saat());
-        return kendiOgretmeni && !dersiVar && okul.randevular.stream().noneMatch(a ->
-                ogrenci.kod().equals(a.ogrenci()) && a.tarih().equals(r.tarih()) && a.saat() == r.saat());
+        if (!r.bos() || plan.izinli(r.ogretmen(), r.tarih())) {
+            return false;
+        }
+        if (!r.tarih().atTime(r.saat(), 0).isAfter(LocalDateTime.now())) {
+            return false;
+        }
+
+        boolean kendiOgretmeni = false;
+        for (Ders ders : okul.dersler) {
+            if (ders.sube() != ogrenci.sube()) {
+                continue;
+            }
+            if (ders.ogretmen().equals(r.ogretmen())) {
+                kendiOgretmeni = true;
+            }
+            if (ders.gun() == r.tarih().getDayOfWeek() && ders.saat() == r.saat()) {
+                return false;
+            }
+        }
+        for (Randevu diger : okul.randevular) {
+            if (ogrenci.kod().equals(diger.ogrenci()) && diger.tarih().equals(r.tarih())
+                    && diger.saat() == r.saat()) {
+                return false;
+            }
+        }
+        return kendiOgretmeni;
     }
 
     void ayir(Randevu r, String kod) {
         Ogrenci ogrenci = oturum.ogrenci(kod);
-        gerekli(okul.randevular.contains(r) && uygun(r, ogrenci), "Randevu uygun değil.");
+        if (!okul.randevular.contains(r) || !uygun(r, ogrenci)) {
+            throw new OkulHatasi("Randevu uygun değil.");
+        }
         r.ayir(kod);
     }
 
     void iptal(Randevu r) {
         if (oturum.aile()) {
-            gerekli(!r.bos(), "Boş randevu.");
+            if (r.bos()) {
+                throw new OkulHatasi("Boş randevu.");
+            }
             oturum.ogrenci(r.ogrenci());
-        } else oturum.ogretmen(r.ogretmen());
+        } else {
+            oturum.ogretmen(r.ogretmen());
+        }
         r.iptal();
     }
 
     void saatKapat(Randevu r) {
         oturum.ogretmen(r.ogretmen());
-        gerekli(r.bos(), "Önce randevuyu iptal edin.");
+        if (!r.bos()) {
+            throw new OkulHatasi("Önce randevuyu iptal edin.");
+        }
         okul.randevular.remove(r);
     }
 }

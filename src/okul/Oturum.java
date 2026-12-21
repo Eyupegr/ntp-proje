@@ -1,36 +1,64 @@
 package okul;
 
-import static okul.OkulHatasi.gerekli;
-
-final class Oturum {
-    private final Okul okul;
-    private final Kisi kisi;
+class Oturum {
+    private Okul okul;
+    private Kisi kisi;
 
     Oturum(Okul okul, Kisi kisi) {
         this.okul = okul;
         this.kisi = kisi;
     }
 
-    Kisi kisi() { return kisi; }
-    String kod() { return kisi.kod(); }
-    Rol rol() { return kisi.rol(); }
-    boolean rektor() { return rol() == Rol.REKTOR; }
-    boolean mali() { return rektor() || rol() == Rol.MUDUR; }
-    boolean yonetim() { return mali() || rol() == Rol.YARDIMCI; }
-    boolean aile() { return rol() == Rol.OGRENCI || rol() == Rol.VELI; }
+    Kisi kisi() {
+        return kisi;
+    }
+
+    String kod() {
+        return kisi.kod();
+    }
+
+    Rol rol() {
+        return kisi.rol();
+    }
+
+    boolean rektor() {
+        return rol() == Rol.REKTOR;
+    }
+
+    boolean mali() {
+        return rektor() || rol() == Rol.MUDUR;
+    }
+
+    boolean yonetim() {
+        return mali() || rol() == Rol.YARDIMCI;
+    }
+
+    boolean aile() {
+        return rol() == Rol.OGRENCI || rol() == Rol.VELI;
+    }
 
     void yetki(boolean izin) {
-        gerekli(izin, "Bu işlem için yetkiniz yok.");
+        if (!izin) {
+            throw new OkulHatasi("Bu işlem için yetkiniz yok.");
+        }
     }
 
     Ogrenci ogrenci(String kod) {
-        String bagli = kisi instanceof Veli veli ? veli.ogrenciKodu() : kisi.kod();
-        yetki(yonetim() || (aile() && bagli.equals(kod)));
-        return okul.bul(kod, Ogrenci.class);
+        String bagli = kisi.kod();
+        if (kisi instanceof Veli) {
+            Veli veli = (Veli) kisi;
+            bagli = veli.ogrenciKodu();
+        }
+        if (!yonetim()) {
+            yetki(aile() && bagli.equals(kod));
+        }
+        return okul.ogrenci(kod);
     }
 
     Ogretmen ogretmen(String kod) {
-        yetki(yonetim() || (kisi instanceof Ogretmen && kod().equals(kod)));
-        return okul.bul(kod, Ogretmen.class);
+        if (!yonetim()) {
+            yetki(rol() == Rol.OGRETMEN && kisi.kod().equals(kod));
+        }
+        return okul.ogretmen(kod);
     }
 }

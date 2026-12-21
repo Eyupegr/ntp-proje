@@ -1,10 +1,11 @@
 package okul;
 
 import java.math.BigDecimal;
+import java.util.List;
 
-final class KayitServisi {
-    private final Okul okul;
-    private final Oturum oturum;
+class KayitServisi {
+    private Okul okul;
+    private Oturum oturum;
 
     KayitServisi(Okul okul, Oturum oturum) {
         this.okul = okul;
@@ -13,20 +14,32 @@ final class KayitServisi {
 
     Ogrenci ogrenciEkle(String kod, String ad, String parola, BigDecimal ucret) {
         oturum.yetki(oturum.mali());
-        int sube = okul.liste(Ogrenci.class).size() / DersPlani.KAPASITE + 1;
+        int sayi = okul.kisiler(Rol.OGRENCI).size();
+        int sube = sayi / DersPlani.KAPASITE + 1;
         Ogrenci ogrenci = new Ogrenci(kod, ad, parola, sube, ucret);
         okul.ekle(ogrenci);
         return ogrenci;
     }
 
     void kaydet(Kisi kisi) {
-        oturum.yetki(oturum.rektor() || (oturum.mali() && !(kisi instanceof Rektor || kisi instanceof Mudur)));
-        OkulHatasi.gerekli(!(kisi instanceof Ogrenci), "Öğrenci kayıt işlemini kullanın.");
-        if (kisi instanceof Veli veli) okul.bul(veli.ogrenciKodu(), Ogrenci.class);
-        if (kisi instanceof Ogretmen ogretmen) {
-            int sube = okul.liste(Ogretmen.class).size() / DersPlani.SUBE_BASINA + 1;
-            var dersler = new DersPlani(okul).hafta(ogretmen.kod(), sube, ogretmen.vardiya());
-            okul.ekle(kisi);
+        oturum.yetki(oturum.mali());
+        if (kisi instanceof Rektor || kisi instanceof Mudur) {
+            oturum.yetki(oturum.rektor());
+        }
+        if (kisi instanceof Ogrenci) {
+            throw new OkulHatasi("Öğrenci kayıt işlemini kullanın.");
+        }
+        if (kisi instanceof Veli) {
+            Veli veli = (Veli) kisi;
+            okul.ogrenci(veli.ogrenciKodu());
+        }
+        if (kisi instanceof Ogretmen) {
+            Ogretmen ogretmen = (Ogretmen) kisi;
+            int sayi = okul.kisiler(Rol.OGRETMEN).size();
+            int sube = sayi / DersPlani.SUBE_BASINA + 1;
+            DersPlani plan = new DersPlani(okul);
+            List<Ders> dersler = plan.hafta(ogretmen.kod(), sube, ogretmen.vardiya());
+            okul.ekle(ogretmen);
             okul.dersler.addAll(dersler);
         } else {
             okul.ekle(kisi);
@@ -45,11 +58,12 @@ final class KayitServisi {
 
     void veliBagla(String kod, String ogrenci) {
         oturum.yetki(oturum.rektor());
-        okul.bul(kod, Veli.class).bagla(okul.bul(ogrenci, Ogrenci.class));
+        Veli veli = (Veli) okul.bul(kod, Rol.VELI);
+        veli.bagla(okul.ogrenci(ogrenci));
     }
 
     void bransDegistir(String kod, String brans) {
         oturum.yetki(oturum.rektor());
-        okul.bul(kod, Ogretmen.class).bransAta(brans);
+        okul.ogretmen(kod).bransAta(brans);
     }
 }

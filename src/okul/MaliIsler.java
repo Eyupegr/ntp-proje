@@ -14,12 +14,12 @@ final class MaliIsler {
 
     void maasAta(String kod, BigDecimal tutar) {
         oturum.yetki(oturum.rektor());
-        okul.bul(kod, Calisan.class).maasAta(tutar);
+        okul.calisan(kod).maasAta(tutar);
     }
 
     void hesapDuzenle(String kod, BigDecimal ucret, BigDecimal odenen) {
         oturum.yetki(oturum.mali());
-        okul.bul(kod, Ogrenci.class).hesapDuzenle(ucret, odenen);
+        okul.ogrenci(kod).hesapDuzenle(ucret, odenen);
     }
 
     void ode(String kod, BigDecimal tutar) {
@@ -31,9 +31,15 @@ final class MaliIsler {
 
     KantinGeliri gelirGir(String kod, YearMonth ay, BigDecimal gelir) {
         oturum.yetki(oturum.mali() || kod.equals(oturum.kod()));
-        okul.bul(kod, Kantinci.class);
+        okul.bul(kod, Rol.KANTINCI);
         KantinGeliri kayit = new KantinGeliri(kod, ay, gelir);
-        okul.gelirler.removeIf(g -> g.kantinci().equals(kod) && g.ay().equals(ay));
+        for (int i = 0; i < okul.gelirler.size(); i++) {
+            KantinGeliri eski = okul.gelirler.get(i);
+            if (eski.kantinci().equals(kod) && eski.ay().equals(ay)) {
+                okul.gelirler.set(i, kayit);
+                return kayit;
+            }
+        }
         okul.gelirler.add(kayit);
         return kayit;
     }

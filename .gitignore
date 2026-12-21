@@ -32,3 +32,5 @@ bin/
 /okul.dat
 /okul.lock
 /okul-*.tmp
+/okul-ornek-*.dat
+/okul-bos-*.dat

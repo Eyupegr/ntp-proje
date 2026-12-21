@@ -8,13 +8,14 @@ final class VeriDosyasi {
 
     VeriDosyasi(Path yol) { this.yol = yol.toAbsolutePath(); }
 
-    boolean varMi() { return Files.exists(yol); }
-
     Okul oku() throws IOException {
         try (ObjectInputStream akis = new ObjectInputStream(Files.newInputStream(yol))) {
             akis.setObjectInputFilter(ObjectInputFilter.Config.createFilter(
                     "maxdepth=32;maxrefs=500000;maxarray=500000;okul.*;java.base/*;!*"));
-            if (akis.readObject() instanceof Okul okul) return okul;
+            Object kayit = akis.readObject();
+            if (kayit instanceof Okul) {
+                return (Okul) kayit;
+            }
             throw new IOException("Geçersiz okul verisi.");
         } catch (ClassNotFoundException e) {
             throw new IOException("Kayıt sürümü uyumsuz.", e);

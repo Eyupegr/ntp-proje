@@ -24,6 +24,6 @@ public enum Vardiya {
 
     @Override
     public String toString() {
-        return "%s %02d.00–%02d.00".formatted(ad, baslangic, baslangic + 5);
+        return String.format("%s %02d.00-%02d.00", ad, baslangic, baslangic + 5);
     }
 }

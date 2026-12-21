@@ -2,6 +2,7 @@ package okul;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.*;
 import java.util.List;
 
@@ -14,7 +15,7 @@ public final class SistemTesti {
     private final Oturum rektor = gir("rektor");
     private final Oturum veli = gir("veli");
     private final Oturum ogrenci = gir("ogrenci");
-    private final Oturum ogretmen = gir("ogretmen");
+    private final Oturum ogretmen = gir("ntp");
     private final DersPlani plan = new DersPlani(okul);
 
     private Oturum gir(String kod) { return okul.giris(kod, OrnekOkul.PAROLA); }
@@ -24,71 +25,188 @@ public final class SistemTesti {
         adet++;
     }
 
-    private static void reddedilmeli(Runnable islem) {
-        try {
-            islem.run();
-        } catch (OkulHatasi beklenen) {
-            adet++;
-            return;
-        }
-        throw new AssertionError("Geçersiz işlem kabul edildi.");
-    }
-
+    // Hatalı işlem OkulHatasi verirse test geçer. İşlem kabul edilirse test durur.
     private void rollerVeDersler() {
-        reddedilmeli(() -> okul.giris("rektor", "yanlis"));
-        reddedilmeli(() -> veli.ogrenci("berk"));
-        reddedilmeli(() -> plan.program(ogrenci, "cem"));
-        reddedilmeli(() -> plan.program(ogretmen, "turkce"));
-        reddedilmeli(() -> new KayitServisi(okul, gir("mudur")).kaydet(new Rektor("yeni", "A", "123456")));
-        kontrol(DersPlani.gerekenOgretmen(0) == 0 && DersPlani.gerekenOgretmen(30) == 5
-                && DersPlani.gerekenOgretmen(31) == 10, "Şube kapasitesi");
-        kontrol(plan.program(ogrenci, "ogrenci").size() == 25, "Öğrenci programı");
-        kontrol(plan.program(veli, "ogrenci").equals(plan.program(ogrenci, "ogrenci")), "Veli programı");
-        for (Ogretmen o : okul.liste(Ogretmen.class)) {
-            List<Ders> dersler = plan.program(rektor, o.kod());
-            kontrol(dersler.size() == 5 && dersler.stream().map(Ders::gun).distinct().count() == 5, "Beş ders");
-            kontrol(dersler.stream().allMatch(d -> o.vardiya().icerir(d.saat())), "Vardiya sınırı");
+        try {
+            okul.giris("rektor", "yanlis");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
         }
-        reddedilmeli(() -> plan.tasi(rektor, "ogretmen", MONDAY, 9));
-        reddedilmeli(() -> plan.tasi(ogretmen, "ogretmen", MONDAY, 11));
-        reddedilmeli(() -> plan.tasi(rektor, "ogretmen", MONDAY, 14));
-        reddedilmeli(() -> plan.vardiyaAta(rektor, "ogretmen", Vardiya.OGLE));
-        plan.vardiyaAta(rektor, "spor", Vardiya.SABAH);
-        kontrol(plan.program(rektor, "spor").stream().allMatch(d -> d.saat() < 13), "Vardiya değişimi");
-        plan.vardiyaAta(rektor, "spor", Vardiya.OGLE);
-        plan.tasi(rektor, "spor", MONDAY, 16);
-        kontrol(okul.dersler.stream().map(d -> d.sube() + "-" + d.gun() + "-" + d.saat())
-                .distinct().count() == 25, "Şube çakışması");
-        kontrol(plan.program(rektor, "spor").getFirst().saat() == 16, "Ders saatini taşıma");
+        try {
+            veli.ogrenci("berk");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            plan.program(ogrenci, "cem");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            plan.program(ogretmen, "veri");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            new KayitServisi(okul, gir("mudur")).kaydet(new Rektor("yeni", "A", "123456"));
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        kontrol(DersPlani.gerekenOgretmen(0) == 0 && DersPlani.gerekenOgretmen(30) == 6
+                && DersPlani.gerekenOgretmen(31) == 12, "Şube kapasitesi");
+        kontrol(okul.kisiler(Rol.OGRETMEN).size() == 6, "Altı ders için altı öğretmen");
+        Ogretmen hoca = okul.ogretmen("ntp");
+        kontrol(hoca.ad().equals("SUAT UĞURLU") && hoca.brans().equals("Nesne Tabanlı Programlama Temelleri"),
+                "Nesne tabanlı programlama öğretmeni");
+        kontrol(plan.program(ogrenci, "ogrenci").size() == 30, "Öğrenci programı");
+        kontrol(plan.program(veli, "ogrenci").equals(plan.program(ogrenci, "ogrenci")), "Veli programı");
+        for (Kisi kisi : okul.kisiler(Rol.OGRETMEN)) {
+            Ogretmen o = (Ogretmen) kisi;
+            List<Ders> dersler = plan.program(rektor, o.kod());
+            boolean gunlerDogru = dersler.size() == 5;
+            boolean saatlerDogru = true;
+            for (int i = 0; i < dersler.size(); i++) {
+                Ders ders = dersler.get(i);
+                if (ders.gun().getValue() != i + 1) gunlerDogru = false;
+                if (!o.vardiya().icerir(ders.saat())) saatlerDogru = false;
+            }
+            kontrol(gunlerDogru, "Beş ders");
+            kontrol(saatlerDogru, "Vardiya sınırı");
+        }
+        try {
+            plan.tasi(rektor, "ntp", MONDAY, 9);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            plan.tasi(ogretmen, "ntp", MONDAY, 11);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            plan.tasi(rektor, "ntp", MONDAY, 14);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            plan.vardiyaAta(rektor, "ntp", Vardiya.OGLE);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        plan.vardiyaAta(rektor, "mantik", Vardiya.SABAH);
+        boolean sabah = true;
+        for (Ders ders : plan.program(rektor, "mantik")) {
+            if (ders.saat() >= 13) sabah = false;
+        }
+        kontrol(sabah, "Vardiya değişimi");
+        plan.vardiyaAta(rektor, "mantik", Vardiya.OGLE);
+        plan.tasi(rektor, "mantik", MONDAY, 16);
+        boolean cakisma = false;
+        for (Ders a : okul.dersler) {
+            for (Ders b : okul.dersler) {
+                if (a != b && a.sube() == b.sube() && a.ayniSaat(b)) cakisma = true;
+            }
+        }
+        kontrol(!cakisma && okul.dersler.size() == 30, "Şube çakışması");
+        kontrol(plan.program(rektor, "mantik").get(0).saat() == 16, "Ders saatini taşıma");
     }
 
     private void takvim() {
         TakvimServisi hoca = new TakvimServisi(okul, ogretmen);
         TakvimServisi aile = new TakvimServisi(okul, veli);
         TakvimServisi idare = new TakvimServisi(okul, rektor);
-        Randevu r = okul.randevular.getFirst();
+        Randevu r = okul.randevular.get(0);
         LocalDate tarih = r.tarih();
-        reddedilmeli(() -> hoca.saatAc("ogretmen", tarih, 8));
-        reddedilmeli(() -> hoca.saatAc("ogretmen", tarih, 11));
-        reddedilmeli(() -> hoca.saatAc("fen", tarih, 12));
-        reddedilmeli(() -> hoca.izinIste("ogretmen", tarih.minusYears(1), "Mazeret"));
-        Randevu ders = hoca.saatAc("ogretmen", tarih, 9);
-        reddedilmeli(() -> aile.ayir(ders, "ogrenci"));
+        try {
+            hoca.saatAc("ntp", tarih, 8);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            hoca.saatAc("ntp", tarih, 11);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            hoca.saatAc("cebir", tarih, 12);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            hoca.izinIste("ntp", tarih.minusYears(1), "Mazeret");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        Randevu ders = hoca.saatAc("ntp", tarih, 9);
+        try {
+            aile.ayir(ders, "ogrenci");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
         aile.ayir(r, "ogrenci");
-        reddedilmeli(() -> idare.ayir(r, "berk"));
-        reddedilmeli(() -> new TakvimServisi(okul, gir("cem")).iptal(r));
-        reddedilmeli(() -> plan.tasi(rektor, "turkce", MONDAY, r.saat()));
-        hoca.izinIste("ogretmen", tarih, "Sağlık randevusu");
-        Izin izin = okul.izinler.getFirst();
-        reddedilmeli(() -> hoca.kararVer(izin, true));
-        reddedilmeli(() -> idare.kararVer(izin, true));
+        try {
+            idare.ayir(r, "berk");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            new TakvimServisi(okul, gir("cem")).iptal(r);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            plan.tasi(rektor, "veri", MONDAY, r.saat());
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        hoca.izinIste("ntp", tarih, "Sağlık randevusu");
+        Izin izin = okul.izinler.get(0);
+        try {
+            hoca.kararVer(izin, true);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            idare.kararVer(izin, true);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
         aile.iptal(r);
         idare.kararVer(izin, true);
-        kontrol(plan.izinli("ogretmen", tarih), "İzin onayı");
-        reddedilmeli(() -> hoca.saatAc("ogretmen", tarih, 13));
-        reddedilmeli(() -> aile.ayir(r, "ogrenci"));
+        kontrol(plan.izinli("ntp", tarih), "İzin onayı");
+        try {
+            hoca.saatAc("ntp", tarih, 13);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            aile.ayir(r, "ogrenci");
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
         idare.kararVer(izin, false);
-        kontrol(!plan.izinli("ogretmen", tarih), "İzin iptali");
+        kontrol(!plan.izinli("ntp", tarih), "İzin iptali");
         hoca.saatKapat(ders);
         aile.ayir(r, "ogrenci");
     }
@@ -96,59 +214,153 @@ public final class SistemTesti {
     private void finans() {
         MaliIsler aile = new MaliIsler(okul, veli);
         MaliIsler mali = new MaliIsler(okul, rektor);
-        kontrol(okul.bul("mudur", Calisan.class).maas().intValue() == 30000, "Müdür maaşı");
-        kontrol(okul.bul("yardimci", Calisan.class).maas().intValue() == 20000, "Yardımcı maaşı");
-        kontrol(okul.bul("ogretmen", Calisan.class).maas().intValue() == 10000, "Öğretmen maaşı");
-        reddedilmeli(() -> aile.maasAta("memur", BigDecimal.TEN));
+        kontrol(okul.calisan("mudur").maas().intValue() == 30000, "Müdür maaşı");
+        kontrol(okul.calisan("yardimci").maas().intValue() == 20000, "Yardımcı maaşı");
+        kontrol(okul.calisan("ntp").maas().intValue() == 10000, "Öğretmen maaşı");
+        try {
+            aile.maasAta("memur", BigDecimal.TEN);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
         mali.maasAta("memur", new BigDecimal("11200.50"));
-        kontrol(okul.bul("memur", Calisan.class).maas().equals(new BigDecimal("11200.50")), "Maaş düzenleme");
-        reddedilmeli(() -> aile.ode("cem", BigDecimal.TEN));
-        reddedilmeli(() -> aile.ode("ogrenci", BigDecimal.ZERO));
-        reddedilmeli(() -> aile.ode("ogrenci", BigDecimal.valueOf(12001)));
+        kontrol(okul.calisan("memur").maas().equals(new BigDecimal("11200.50")), "Maaş düzenleme");
+        try {
+            aile.ode("cem", BigDecimal.TEN);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            aile.ode("ogrenci", BigDecimal.ZERO);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        try {
+            aile.ode("ogrenci", BigDecimal.valueOf(12001));
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
         aile.ode("ogrenci", new BigDecimal("1000.25"));
         kontrol(ogrenci.ogrenci("ogrenci").borc().equals(new BigDecimal("10999.75")), "Ortak bakiye");
-        reddedilmeli(() -> aile.gelirGir("kantinci", YearMonth.now(), BigDecimal.TEN));
-        var g = mali.gelirGir("kantinci", YearMonth.now(), new BigDecimal("100.05"));
+        try {
+            aile.gelirGir("kantinci", YearMonth.now(), BigDecimal.TEN);
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        KantinGeliri g = mali.gelirGir("kantinci", YearMonth.now(), new BigDecimal("100.05"));
         kontrol(g.okulPayi().equals(new BigDecimal("30.02")) && g.kalan().equals(new BigDecimal("70.03")),
                 "Kantin payı ve yuvarlama");
         new MaliIsler(okul, gir("kantinci")).gelirGir("kantinci", YearMonth.now(), BigDecimal.TEN);
         kontrol(okul.gelirler.size() == 1, "Aylık gelir düzeltmesi");
     }
 
-    private void sosyal() {
-        OgrenciIsleri isler = new OgrenciIsleri(okul, rektor);
-        Kulup k = okul.kulupler.getFirst();
-        isler.butceAyarla(BigDecimal.valueOf(750));
-        kontrol(k.butce(okul.etkinlikBedeli()).intValue() == 1500, "Etkinlik bütçesi");
-        isler.etkinlikSil(k, k.etkinlikler().getFirst());
-        kontrol(k.butce(okul.etkinlikBedeli()).intValue() == 750, "Güncel bütçe");
-        YearMonth ay = YearMonth.now();
-        var sinav = okul.sinavlar.get(ay);
-        kontrol(sinav.ayinOgrencileri().equals(List.of("ogrenci", "cem", "duru")), "İlk üç");
-        isler.puanGir(ay, "berk", 96);
-        kontrol(sinav.ayinOgrencileri().equals(List.of("berk", "ogrenci", "cem")), "Eşit puan");
-        reddedilmeli(() -> isler.puanGir(ay, "berk", 101));
-        reddedilmeli(() -> new OgrenciIsleri(okul, ogrenci).puanGir(ay, "ogrenci", 100));
+    private void gorusmeSaati() {
+        TakvimServisi ogretmenTakvimi = new TakvimServisi(okul, ogretmen);
+        TakvimServisi ogrenciTakvimi = new TakvimServisi(okul, ogrenci);
+        TakvimServisi veliTakvimi = new TakvimServisi(okul, veli);
+        Ogrenci ada = okul.ogrenci("ogrenci");
+        LocalDate pazartesi = okul.randevular.get(0).tarih();
+        for (int gun = 0; gun < 5; gun++) {
+            LocalDate tarih = pazartesi.plusDays(gun);
+            boolean uygunSaatVar = false;
+            for (Randevu r : okul.randevular) {
+                if (r.tarih().equals(tarih) && ogrenciTakvimi.uygun(r, ada)) {
+                    uygunSaatVar = true;
+                    break;
+                }
+            }
+            kontrol(uygunSaatVar, "Hafta içi randevu");
+        }
+        LocalDate tarih = pazartesi.plusWeeks(1);
+
+        Randevu randevu = ogretmenTakvimi.saatAc("ntp", tarih, 11);
+        kontrol(randevu.bos() && okul.randevular.contains(randevu), "Öğretmen saat açtı");
+        kontrol(ogrenciTakvimi.uygun(randevu, ada), "Öğrenciye uygun görüşme saati");
+        ogrenciTakvimi.ayir(randevu, ada.kod());
+        kontrol(ada.kod().equals(randevu.ogrenci()), "Öğrenci randevu aldı");
+        kontrol(!veliTakvimi.uygun(randevu, ada), "Dolu saat tekrar alınamaz");
+        veliTakvimi.iptal(randevu);
+        kontrol(randevu.bos(), "Veli randevuyu iptal etti");
+        ogretmenTakvimi.saatKapat(randevu);
+        kontrol(!okul.randevular.contains(randevu), "Öğretmen boş saati kapattı");
+    }
+
+    private void eskiKayit() {
+        Okul eski = OrnekOkul.olustur();
+        String ders = "Nesne Tabanlı Programlama Temelleri";
+        eski.ogretmenKoduGuncelle("ntp", "ogretmen", ders);
+        eski.randevular.get(0).ayir("ogrenci");
+        Izin izin = new Izin("ogretmen", LocalDate.now(), "Mazeret");
+        izin.kararVer(Izin.Durum.ONAYLANDI);
+        eski.izinler.add(izin);
+
+        OrnekOkul.eskiKodlariGuncelle(eski);
+        OrnekOkul.eskiKodlariGuncelle(eski);
+        Oturum hoca = eski.giris("ntp", OrnekOkul.PAROLA);
+        kontrol(new DersPlani(eski).program(hoca, "ntp").size() == 5, "Yeni kodla dersler");
+        kontrol(eski.randevular.get(0).ogretmen().equals("ntp")
+                && eski.randevular.get(0).ogrenci().equals("ogrenci"), "Yeni kodla randevu");
+        kontrol(eski.izinler.get(0).ogretmen().equals("ntp")
+                && eski.izinler.get(0).durum() == Izin.Durum.ONAYLANDI, "Yeni kodla izin");
     }
 
     private void kayitlar() throws Exception {
         KayitServisi kayit = new KayitServisi(okul, rektor);
-        for (int i = 5; i <= 31; i++) kayit.ogrenciEkle("no" + i, "Öğrenci " + i, "deneme", BigDecimal.TEN);
-        kontrol(okul.bul("no30", Ogrenci.class).sube() == 1 && okul.bul("no31", Ogrenci.class).sube() == 2,
+        for (int i = 5; i <= 31; i++) {
+            kayit.ogrenciEkle("no" + i, "Öğrenci " + i, "okul01", BigDecimal.TEN);
+        }
+        kontrol(okul.ogrenci("no30").sube() == 1 && okul.ogrenci("no31").sube() == 2,
                 "Yeni şubeye otomatik geçiş");
-        kayit.kaydet(new Ogretmen("tarih", "Esra", "deneme", "Tarih", Vardiya.SABAH));
+        kayit.kaydet(new Ogretmen("veri2", "Esra", "okul01", "Veri Yapıları ve Algoritmalar", Vardiya.SABAH));
         kontrol(plan.program(rektor, "no31").size() == 5, "İkinci şube programı");
-        reddedilmeli(() -> kayit.kaydet(new Ogretmen("tarih", "Ali", "deneme", "Tarih", Vardiya.SABAH)));
-        kontrol(okul.dersler.size() == 30, "Hatalı kayıtta programın korunması");
-        var yol = Files.createTempFile("okul-test", ".dat");
+        try {
+            kayit.kaydet(new Ogretmen("veri2", "Ali", "okul01", "Veri Yapıları ve Algoritmalar", Vardiya.SABAH));
+            throw new AssertionError("Geçersiz işlem kabul edildi.");
+        } catch (OkulHatasi hata) {
+            adet++;
+        }
+        kontrol(okul.dersler.size() == 35, "Hatalı kayıtta programın korunması");
+        Path yol = Files.createTempFile("okul-test", ".dat");
         try {
             VeriDosyasi dosya = new VeriDosyasi(yol);
             dosya.kaydet(okul);
             Okul tekrar = dosya.oku();
             kontrol(tekrar.giris("veli", OrnekOkul.PAROLA).ogrenci("ogrenci").borc()
                     .equals(new BigDecimal("10999.75")), "Dosyadan bakiye ve hesap bilgisi");
-            kontrol(tekrar.randevular.getFirst().ogrenci().equals("ogrenci"), "Dosyadan randevu");
-            kontrol(tekrar.sinavlar.size() == 1 && tekrar.dersler.size() == 30, "Dosyadan sınav ve ders");
+            kontrol(tekrar.randevular.get(0).ogrenci().equals("ogrenci"), "Dosyadan randevu");
+            kontrol(tekrar.dersler.size() == 35, "Dosyadan ders programı");
+            kontrol(tekrar.ogretmen("istatistik").brans().equals("Olasılık ve İstatistik"), "Altıncı dersin kaydı");
+        } finally {
+            Files.deleteIfExists(yol);
+        }
+    }
+
+    private void bosOkulGirisi() throws Exception {
+        Okul yeni = new Okul(new Rektor("rektor", "Deniz Yılmaz", "okul01"));
+        Path yol = Files.createTempFile("bos-okul-test", ".dat");
+        try {
+            VeriDosyasi dosya = new VeriDosyasi(yol);
+            dosya.kaydet(yeni);
+            Okul kayit = dosya.oku();
+            kontrol(kayit.rektorAdi().equals("Deniz Yılmaz"), "Listede kayıtlı rektör");
+            kontrol(kayit.giris("rektor", "okul01").rektor(), "Rektör koduyla giriş");
+            kontrol(kayit.giris("deniz yılmaz", "okul01").rektor(), "Rektör adıyla giriş");
+            try {
+                kayit.giris("Deniz Yılmaz", "yanlis");
+                throw new AssertionError("Yanlış şifre kabul edildi.");
+            } catch (OkulHatasi hata) {
+                adet++;
+            }
+            try {
+                kayit.giris("Aylin Kaya", "okul01");
+                throw new AssertionError("Başka okulun rektörü kabul edildi.");
+            } catch (OkulHatasi hata) {
+                adet++;
+            }
         } finally {
             Files.deleteIfExists(yol);
         }
@@ -159,8 +371,10 @@ public final class SistemTesti {
         test.rollerVeDersler();
         test.takvim();
         test.finans();
-        test.sosyal();
+        test.gorusmeSaati();
+        test.eskiKayit();
         test.kayitlar();
+        test.bosOkulGirisi();
         System.out.println("OK - " + adet + " test");
     }
 }

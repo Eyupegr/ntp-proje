@@ -2,74 +2,121 @@ package okul;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
-import static okul.OkulHatasi.gerekli;
-
-final class DersPlani {
+class DersPlani {
     static final int KAPASITE = 30;
-    static final int SUBE_BASINA = 5;
-    private final Okul okul;
+    static final int SUBE_BASINA = 6;
+    private Okul okul;
 
-    DersPlani(Okul okul) { this.okul = okul; }
-
-    static int gerekenOgretmen(int ogrenciSayisi) {
-        return Math.ceilDiv(ogrenciSayisi, KAPASITE) * SUBE_BASINA;
+    DersPlani(Okul okul) {
+        this.okul = okul;
     }
 
-    // Her gün farklı bir saatten başlayarak vardiyadaki boş saatleri dolaş.
+    static int gerekenOgretmen(int ogrenciSayisi) {
+        int subeSayisi = ogrenciSayisi / KAPASITE;
+        if (ogrenciSayisi % KAPASITE != 0) {
+            subeSayisi++;
+        }
+        return subeSayisi * SUBE_BASINA;
+    }
+
     List<Ders> hafta(String kod, int sube, Vardiya vardiya) {
         List<Ders> yeni = new ArrayList<>();
         for (int gun = 1; gun <= 5; gun++) {
-            Ders secilen = null;
+            // Her gün için vardiyada bir tane boş saat bul.
             for (int i = 0; i < 5; i++) {
                 int saat = vardiya.baslangic() + (gun - 1 + i) % 5;
-                Ders aday = new Ders(kod, sube, DayOfWeek.of(gun), saat);
-                if (uygun(aday)) {
-                    secilen = aday;
+                Ders ders = new Ders(kod, sube, DayOfWeek.of(gun), saat);
+                if (uygun(ders)) {
+                    yeni.add(ders);
                     break;
                 }
             }
-            gerekli(secilen != null, "Uygun ders saati yok. Randevuları veya vardiyayı kontrol edin.");
-            yeni.add(secilen);
+            if (yeni.size() < gun) {
+                throw new OkulHatasi("Uygun ders saati yok. Vardiyayı veya randevuları kontrol edin.");
+            }
         }
         return yeni;
     }
 
-    // Aynı öğretmenin o günkü eski dersi, yeni ders kaydedilirken değiştirilecek.
-    private boolean uygun(Ders aday) {
-        boolean sinifDolu = okul.dersler.stream().anyMatch(d -> d.sube() == aday.sube()
-                && !d.ogretmen().equals(aday.ogretmen()) && d.ayniSaat(aday));
-        boolean randevuVar = okul.randevular.stream().anyMatch(r -> !r.tarih().isBefore(LocalDate.now())
-                && r.tarih().getDayOfWeek() == aday.gun() && r.saat() == aday.saat()
-                && (r.ogretmen().equals(aday.ogretmen())
-                || (!r.bos() && okul.bul(r.ogrenci(), Ogrenci.class).sube() == aday.sube())));
-        return !sinifDolu && !randevuVar;
+    private boolean uygun(Ders yeni) {
+        for (Ders ders : okul.dersler) {
+            // Programı değişen öğretmenin eski dersi kaldırılacak.
+            if (ders.ogretmen().equals(yeni.ogretmen())) {
+                continue;
+            }
+            if (ders.sube() == yeni.sube() && ders.ayniSaat(yeni)) {
+                return false;
+            }
+        }
+        for (Randevu r : okul.randevular) {
+            if (r.tarih().isBefore(LocalDate.now())) {
+                continue;
+            }
+            if (r.tarih().getDayOfWeek() != yeni.gun() || r.saat() != yeni.saat()) {
+                continue;
+            }
+            if (r.ogretmen().equals(yeni.ogretmen())) {
+                return false;
+            }
+            if (!r.bos() && okul.ogrenci(r.ogrenci()).sube() == yeni.sube()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     List<Ders> program(Oturum oturum, String kod) {
+        List<Ders> sonuc = new ArrayList<>();
         if (okul.bul(kod) instanceof Ogretmen) {
             oturum.ogretmen(kod);
-            return sirala(okul.dersler.stream().filter(d -> d.ogretmen().equals(kod)).toList());
+            for (Ders ders : okul.dersler) {
+                if (ders.ogretmen().equals(kod)) {
+                    sonuc.add(ders);
+                }
+            }
+        } else {
+            int sube = oturum.ogrenci(kod).sube();
+            for (Ders ders : okul.dersler) {
+                if (ders.sube() == sube) {
+                    sonuc.add(ders);
+                }
+            }
         }
-        int sube = oturum.ogrenci(kod).sube();
-        return sirala(okul.dersler.stream().filter(d -> d.sube() == sube).toList());
+        return sirala(sonuc);
     }
 
+    // Önce pazartesiden cumaya, sonra erken saatten geç saate doğru ilerle.
     List<Ders> sirala(List<Ders> dersler) {
-        return dersler.stream().sorted(Comparator.comparing(Ders::gun)
-                .thenComparingInt(Ders::saat).thenComparingInt(Ders::sube)).toList();
+        List<Ders> sonuc = new ArrayList<>();
+        for (int gun = 1; gun <= 5; gun++) {
+            for (int saat = 8; saat <= 17; saat++) {
+                for (Ders ders : dersler) {
+                    if (ders.gun().getValue() == gun && ders.saat() == saat) {
+                        sonuc.add(ders);
+                    }
+                }
+            }
+        }
+        return sonuc;
     }
 
     void vardiyaAta(Oturum oturum, String kod, Vardiya vardiya) {
         oturum.yetki(oturum.yonetim());
         Ogretmen ogretmen = oturum.ogretmen(kod);
-        gerekli(okul.randevular.stream().noneMatch(r -> r.ogretmen().equals(kod)
-                && !r.tarih().isBefore(LocalDate.now()) && !vardiya.gorusmeyeUygun(r.saat())),
-                "Önce yeni vardiyanın dışında kalan randevu saatlerini kapatın.");
-        int sube = program(oturum, kod).getFirst().sube();
+        for (Randevu r : okul.randevular) {
+            if (r.ogretmen().equals(kod) && !r.tarih().isBefore(LocalDate.now())) {
+                if (!vardiya.gorusmeyeUygun(r.saat())) {
+                    throw new OkulHatasi("Önce vardiya dışında kalan randevu saatlerini kapatın.");
+                }
+            }
+        }
+        List<Ders> eski = program(oturum, kod);
+        int sube = eski.get(0).sube();
         List<Ders> yeni = hafta(kod, sube, vardiya);
-        okul.dersler.removeIf(d -> d.ogretmen().equals(kod));
+        okul.dersler.removeAll(eski);
         okul.dersler.addAll(yeni);
         ogretmen.vardiyaAta(vardiya);
     }
@@ -77,16 +124,30 @@ final class DersPlani {
     void tasi(Oturum oturum, String kod, DayOfWeek gun, int saat) {
         oturum.yetki(oturum.yonetim());
         Ogretmen ogretmen = oturum.ogretmen(kod);
-        gerekli(ogretmen.vardiya().icerir(saat), "Ders vardiya dışında olamaz.");
-        Ders eski = program(oturum, kod).stream().filter(d -> d.gun() == gun).findFirst()
-                .orElseThrow(() -> new OkulHatasi("Bu gün ders yok."));
-        Ders yeni = new Ders(kod, eski.sube(), gun, saat);
-        gerekli(uygun(yeni), "Şubenin dersi veya randevu ile çakışıyor.");
-        okul.dersler.set(okul.dersler.indexOf(eski), yeni);
+        if (!ogretmen.vardiya().icerir(saat)) {
+            throw new OkulHatasi("Ders vardiya dışında olamaz.");
+        }
+        for (int i = 0; i < okul.dersler.size(); i++) {
+            Ders eski = okul.dersler.get(i);
+            if (eski.ogretmen().equals(kod) && eski.gun() == gun) {
+                Ders yeni = new Ders(kod, eski.sube(), gun, saat);
+                if (!uygun(yeni)) {
+                    throw new OkulHatasi("Şubenin dersi veya randevu ile çakışıyor.");
+                }
+                okul.dersler.set(i, yeni);
+                return;
+            }
+        }
+        throw new OkulHatasi("Bu gün ders yok.");
     }
 
     boolean izinli(String kod, LocalDate gun) {
-        return okul.izinler.stream().anyMatch(i -> i.ogretmen().equals(kod) && i.tarih().equals(gun)
-                && i.durum() == Izin.Durum.ONAYLANDI);
+        for (Izin izin : okul.izinler) {
+            if (izin.ogretmen().equals(kod) && izin.tarih().equals(gun)
+                    && izin.durum() == Izin.Durum.ONAYLANDI) {
+                return true;
+            }
+        }
+        return false;
     }
 }
