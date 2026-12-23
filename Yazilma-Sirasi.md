@@ -14,16 +14,16 @@ Main.java dosyası 9 Aralık'ta zaten vardı. Uygulamayı başlatan kodu 15 Aral
 | 6 | [Para.java](src/okul/Para.java) | Sınıf | Parasal tutarları doğrular ve biçimlendirir. |
 | 7 | [Calisan.java](src/okul/Calisan.java) | Soyut sınıf | Çalışanların ortak maaş işlemlerini tanımlar. |
 | 8 | [Vardiya.java](src/okul/Vardiya.java) | enum | Sabah ve öğleden sonra çalışma saatlerini belirler. |
-| 9 | [Ogretmen.java](src/okul/Ogretmen.java) | Sınıf | Öğretmenin branşını ve vardiyasını tutar. |
+| 9 | [Ogretmen.java](src/meslekler/Ogretmen.java) | Sınıf | Öğretmenin branşını ve vardiyasını tutar. |
 | 10 | [Ogrenci.java](src/okul/Ogrenci.java) | Sınıf | Şube, okul ücreti ve ödeme bilgilerini tutar. |
 | 11 | [Veli.java](src/okul/Veli.java) | Sınıf | Veliyi ilgili öğrenciye bağlar. |
-| 12 | [Rektor.java](src/okul/Rektor.java) | Sınıf | Rektör rolünü tanımlar. |
-| 13 | [Mudur.java](src/okul/Mudur.java) | Sınıf | Müdürün rolünü ve başlangıç maaşını belirler. |
-| 14 | [MudurYardimcisi.java](src/okul/MudurYardimcisi.java) | Sınıf | Müdür yardımcısının rolünü ve başlangıç maaşını belirler. |
-| 15 | [Temizlikci.java](src/okul/Temizlikci.java) | Sınıf | Temizlik görevlisini temsil eder. |
-| 16 | [Guvenlik.java](src/okul/Guvenlik.java) | Sınıf | Güvenlik görevlisini temsil eder. |
-| 17 | [Memur.java](src/okul/Memur.java) | Sınıf | Memuru temsil eder. |
-| 18 | [Kantinci.java](src/okul/Kantinci.java) | Sınıf | Kantin çalışanını temsil eder. |
+| 12 | [Rektor.java](src/meslekler/Rektor.java) | Sınıf | Rektör rolünü tanımlar. |
+| 13 | [Mudur.java](src/meslekler/Mudur.java) | Sınıf | Müdürün rolünü ve başlangıç maaşını belirler. |
+| 14 | [MudurYardimcisi.java](src/meslekler/MudurYardimcisi.java) | Sınıf | Müdür yardımcısının rolünü ve başlangıç maaşını belirler. |
+| 15 | [Temizlikci.java](src/meslekler/Temizlikci.java) | Sınıf | Temizlik görevlisini temsil eder. |
+| 16 | [Guvenlik.java](src/meslekler/Guvenlik.java) | Sınıf | Güvenlik görevlisini temsil eder. |
+| 17 | [Memur.java](src/meslekler/Memur.java) | Sınıf | Memuru temsil eder. |
+| 18 | [Kantinci.java](src/meslekler/Kantinci.java) | Sınıf | Kantin çalışanını temsil eder. |
 | 19 | [Ders.java](src/okul/Ders.java) | Sınıf | Dersin öğretmenini, şubesini, gününü ve saatini tutar. |
 | 20 | [Izin.java](src/okul/Izin.java) | Sınıf | Öğretmenin izin talebini, mazeretini ve karar durumunu tutar. |
 | 21 | [Randevu.java](src/okul/Randevu.java) | Sınıf | Görüşme saatini ve randevuyu alan öğrenciyi tutar. |
@@ -42,5 +42,5 @@ Main.java dosyası 9 Aralık'ta zaten vardı. Uygulamayı başlatan kodu 15 Aral
 | 34 | [KayitMenusu.java](src/okul/KayitMenusu.java) | Sınıf | Kayıt ve kişi işlemlerini ekrana getirir. |
 | 35 | [TakvimMenusu.java](src/okul/TakvimMenusu.java) | Sınıf | Ders, izin ve randevu seçeneklerini gösterir. |
 | 36 | [MaliMenu.java](src/okul/MaliMenu.java) | Sınıf | Maaş, okul ödemeleri ve kantin seçeneklerini gösterir. |
-| 37 | [Main.java](src/Main.java) | Sınıf | Programı başlatır ve Uygulama sınıfının baslat metodunu çağırır. |
+| 37 | [Main.java](src/calistir/Main.java) | Sınıf | Programı başlatır ve Uygulama sınıfının baslat metodunu çağırır. |
 | 38 | [SistemTesti.java](src/okul/SistemTesti.java) | Sınıf | Okul sisteminin doğru çalışıp çalışmadığını kontrol eder. |

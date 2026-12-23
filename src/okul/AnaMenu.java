@@ -1,5 +1,7 @@
 package okul;
 
+import meslekler.Ogretmen;
+
 import java.io.IOException;
 import java.util.List;
 
@@ -176,7 +178,7 @@ class AnaMenu {
         return secim;
     }
 
-    // Alt menülerin ortak kullandığı işlemler
+    // her çalışanın ortak kullandığı işlemler
     protected Kisi kisiSec(List<Kisi> kisiler) {
         for (int i = 0; i < kisiler.size(); i++) {
             Kisi kisi = kisiler.get(i);

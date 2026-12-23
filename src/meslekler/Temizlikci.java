@@ -1,4 +1,7 @@
-package okul;
+package meslekler;
+
+import okul.Calisan;
+import okul.Rol;
 
 import java.math.BigDecimal;
 

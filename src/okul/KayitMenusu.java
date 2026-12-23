@@ -1,5 +1,7 @@
 package okul;
 
+import meslekler.*;
+
 import java.util.ArrayList;
 
 class KayitMenusu extends AnaMenu {

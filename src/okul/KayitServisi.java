@@ -1,5 +1,9 @@
 package okul;
 
+import meslekler.Mudur;
+import meslekler.Ogretmen;
+import meslekler.Rektor;
+
 import java.math.BigDecimal;
 import java.util.List;
 

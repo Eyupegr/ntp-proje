@@ -1,5 +1,7 @@
 package okul;
 
+import meslekler.Rektor;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.channels.FileChannel;

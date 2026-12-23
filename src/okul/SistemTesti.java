@@ -1,5 +1,8 @@
 package okul;
 
+import meslekler.Ogretmen;
+import meslekler.Rektor;
+
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;

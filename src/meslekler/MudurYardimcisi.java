@@ -1,4 +1,7 @@
-package okul;
+package meslekler;
+
+import okul.Calisan;
+import okul.Rol;
 
 public final class MudurYardimcisi extends Calisan {
     public MudurYardimcisi(String kod, String ad, String parola) {

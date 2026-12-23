@@ -1,4 +1,9 @@
-package okul;
+package meslekler;
+
+import okul.Calisan;
+import okul.OkulHatasi;
+import okul.Rol;
+import okul.Vardiya;
 
 public final class Ogretmen extends Calisan {
     private String brans;
@@ -15,6 +20,6 @@ public final class Ogretmen extends Calisan {
 
     public String brans() { return brans; }
     public Vardiya vardiya() { return vardiya; }
-    void bransAta(String ad) { brans = OkulHatasi.metin(ad); }
-    void vardiyaAta(Vardiya yeni) { vardiya = yeni; }
+    public void bransAta(String ad) { brans = OkulHatasi.metin(ad); }
+    public void vardiyaAta(Vardiya yeni) { vardiya = yeni; }
 }

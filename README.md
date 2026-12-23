@@ -5,7 +5,7 @@ Java konsol uygulaması • IntelliJ IDEA • NTP dönem projesi
 ## Açılış ve okul seçimi
 
 1. IntelliJ IDEA'da `ntp-proje` klasörünü açın. Proje OpenJDK 27 ile çalıştırıldı. Harici kütüphane gerekmez.
-2. `src/Main.java` içindeki yeşil çalıştırma düğmesine basın. Girdileri **Run** paneline yazıp Enter'a basın.
+2. `src/calistir/Main.java` içindeki yeşil çalıştırma düğmesine basın. Girdileri **Run** paneline yazıp Enter'a basın.
 3. Her açılışta **1** yeni bir örnek okul, **2** yeni bir boş okul oluşturur. Boş okul için kurucu rektörün adını, soyadını ve en az altı karakterli şifresini girin. Kayıttan sonra rektör menüsü doğrudan açılır.
 4. **3** kayıtlı okulu açar. Tek kayıt varsa doğrudan giriş ekranına geçilir. Birden fazla okul varsa rektör adına ve dosya adına bakarak kendi kaydınızı seçin. Kurucu rektör olarak giriş için `rektor` veya kayıtlı adınızı ve soyadınızı yazıp o okula ait şifreyi girin. Diğer kullanıcılar kendi kodlarıyla giriş yapar.
 5. **0** ana menüde oturumu kapatır, giriş ekranında okul seçimine döner ve okul seçiminde uygulamayı kapatır. Bir veri girişi sırasında **/** yazarak vazgeçebilirsiniz.

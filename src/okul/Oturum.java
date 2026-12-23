@@ -1,5 +1,7 @@
 package okul;
 
+import meslekler.Ogretmen;
+
 class Oturum {
     private Okul okul;
     private Kisi kisi;

@@ -1,5 +1,8 @@
 package okul;
 
+import meslekler.Ogretmen;
+import meslekler.Rektor;
+
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,7 +42,7 @@ class Okul implements Serializable {
 
         // Listedeki öğretmen sırası aynı kalsın.
         List<Kisi> liste = kisiler();
-        hoca.kodDegistir(yeni);
+        ((Kisi) hoca).kodDegistir(yeni);
         kisiler.clear();
         for (Kisi kayit : liste) {
             ekle(kayit);

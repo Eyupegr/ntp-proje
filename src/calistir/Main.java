@@ -1,3 +1,5 @@
+package calistir;
+
 import okul.Uygulama;
 
 import java.io.PrintStream;
